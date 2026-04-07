@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <malloc.h>
+#include <new>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -138,6 +139,7 @@ static unsigned long current_thread_id(void) {
 }
 
 static void *allocate_with_api(size_t size, const char *api_name);
+static void *allocate_aligned_with_api(size_t size, size_t alignment, const char *api_name);
 
 static void *bootstrap_malloc(size_t size) {
     const size_t alignment = alignof(max_align_t);
@@ -669,6 +671,33 @@ static void *allocate_with_api(size_t size, const char *api_name) {
     return ptr;
 }
 
+static void *allocate_aligned_with_api(size_t size, size_t alignment, const char *api_name) {
+    void *ptr = NULL;
+    int result;
+
+    ensure_initialized();
+    if (g_hook_guard > 0) {
+        if (g_real.posix_memalign_ptr == NULL) {
+            return NULL;
+        }
+        result = g_real.posix_memalign_ptr(&ptr, alignment, size == 0 ? 1 : size);
+        return result == 0 ? ptr : NULL;
+    }
+
+    g_hook_guard += 1;
+    if (g_real.posix_memalign_ptr == NULL) {
+        g_hook_guard -= 1;
+        return NULL;
+    }
+
+    result = g_real.posix_memalign_ptr(&ptr, alignment, size == 0 ? 1 : size);
+    if (result == 0) {
+        track_allocation(ptr, size, api_name);
+    }
+    g_hook_guard -= 1;
+    return result == 0 ? ptr : NULL;
+}
+
 void *malloc(size_t size) {
     return allocate_with_api(size, "malloc");
 }
@@ -913,6 +942,110 @@ char *strndup(const char *source, size_t max_length) {
     track_allocation(ptr, source_length, "strndup");
     g_hook_guard -= 1;
     return ptr;
+}
+
+void *operator new(size_t size) {
+    void *ptr = allocate_with_api(size == 0 ? 1 : size, "operator new");
+    if (ptr == NULL) {
+        throw std::bad_alloc();
+    }
+    return ptr;
+}
+
+void *operator new[](size_t size) {
+    void *ptr = allocate_with_api(size == 0 ? 1 : size, "operator new[]");
+    if (ptr == NULL) {
+        throw std::bad_alloc();
+    }
+    return ptr;
+}
+
+void *operator new(size_t size, const std::nothrow_t &) noexcept {
+    return allocate_with_api(size == 0 ? 1 : size, "operator new nothrow");
+}
+
+void *operator new[](size_t size, const std::nothrow_t &) noexcept {
+    return allocate_with_api(size == 0 ? 1 : size, "operator new[] nothrow");
+}
+
+void *operator new(size_t size, std::align_val_t alignment) {
+    void *ptr = allocate_aligned_with_api(size == 0 ? 1 : size,
+                                          (size_t)alignment,
+                                          "operator new aligned");
+    if (ptr == NULL) {
+        throw std::bad_alloc();
+    }
+    return ptr;
+}
+
+void *operator new[](size_t size, std::align_val_t alignment) {
+    void *ptr = allocate_aligned_with_api(size == 0 ? 1 : size,
+                                          (size_t)alignment,
+                                          "operator new[] aligned");
+    if (ptr == NULL) {
+        throw std::bad_alloc();
+    }
+    return ptr;
+}
+
+void *operator new(size_t size, std::align_val_t alignment, const std::nothrow_t &) noexcept {
+    return allocate_aligned_with_api(size == 0 ? 1 : size,
+                                     (size_t)alignment,
+                                     "operator new aligned nothrow");
+}
+
+void *operator new[](size_t size, std::align_val_t alignment, const std::nothrow_t &) noexcept {
+    return allocate_aligned_with_api(size == 0 ? 1 : size,
+                                     (size_t)alignment,
+                                     "operator new[] aligned nothrow");
+}
+
+void operator delete(void *ptr) noexcept {
+    free(ptr);
+}
+
+void operator delete[](void *ptr) noexcept {
+    free(ptr);
+}
+
+void operator delete(void *ptr, size_t) noexcept {
+    free(ptr);
+}
+
+void operator delete[](void *ptr, size_t) noexcept {
+    free(ptr);
+}
+
+void operator delete(void *ptr, const std::nothrow_t &) noexcept {
+    free(ptr);
+}
+
+void operator delete[](void *ptr, const std::nothrow_t &) noexcept {
+    free(ptr);
+}
+
+void operator delete(void *ptr, std::align_val_t) noexcept {
+    free(ptr);
+}
+
+void operator delete[](void *ptr, std::align_val_t) noexcept {
+    free(ptr);
+}
+
+void operator delete(void *ptr, std::align_val_t, size_t) noexcept {
+    free(ptr);
+}
+
+void operator delete[](void *ptr, std::align_val_t, size_t) noexcept {
+    free(ptr);
+}
+
+void operator delete(void *ptr, std::align_val_t, const std::nothrow_t &) noexcept {
+    free(ptr);
+}
+
+void operator delete[](void *ptr, std::align_val_t, const std::nothrow_t &) noexcept {
+    free(ptr);
 }
 
 __attribute__((constructor))

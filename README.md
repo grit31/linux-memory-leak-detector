@@ -12,6 +12,7 @@
 - 拦截 `malloc`、`calloc`、`realloc`、`reallocarray`、`free`
 - 额外跟踪 `posix_memalign`、`aligned_alloc`、`memalign`、`valloc`、`pvalloc`
 - 跟踪 `strdup`、`strndup`
+- 支持 C++ 的 `operator new`、`operator new[]`、`operator delete`、`operator delete[]`
 - 使用线程局部递归保护，避免在 hook 内部再次陷入自身
 - 使用 `mmap` 管理内部元数据，尽量减少对被测进程分配路径的干扰
 - 退出时自动打印泄漏摘要和调用栈
