@@ -44,6 +44,7 @@ int main(void) {
     ::free(scratch);
 
     // Intentionally keep one C++ allocation alive so the demo produces a visible leak report.
+    // Intentionally keep one C++ allocation alive so the demo always prints a visible leak report.
     std::printf("demo keeps one allocation on purpose: %s\n", message);
     std::printf("active allocations before exit: %zu\n", leakcheck_active_allocations());
     std::printf("active bytes before exit: %zu\n", leakcheck_active_bytes());

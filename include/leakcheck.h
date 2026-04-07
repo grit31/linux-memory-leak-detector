@@ -7,9 +7,13 @@
 extern "C" {
 #endif
 
+// Print the current leak snapshot immediately.
 void leakcheck_report(void);
+// Drop all tracked state and start a fresh accounting window.
 void leakcheck_reset(void);
+// Return the number of allocations that are still alive.
 size_t leakcheck_active_allocations(void);
+// Return the number of bytes held by live allocations.
 size_t leakcheck_active_bytes(void);
 
 #ifdef __cplusplus

@@ -945,6 +945,7 @@ char *strndup(const char *source, size_t max_length) {
 }
 
 void *operator new(size_t size) {
+    // Surface C++ allocations with their own API name instead of collapsing them into plain malloc.
     void *ptr = allocate_with_api(size == 0 ? 1 : size, "operator new");
     if (ptr == NULL) {
         throw std::bad_alloc();
