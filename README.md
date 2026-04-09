@@ -16,6 +16,8 @@
 - 使用线程局部递归保护，避免在 hook 内部再次陷入自身
 - 使用 `mmap` 管理内部元数据，尽量减少对被测进程分配路径的干扰
 - 退出时自动打印泄漏摘要和调用栈
+- 支持导出独立 HTML 可视化报告，包含生命周期时间线、模块归因和泄漏关系图
+- 可视化报告默认保留全部 live allocation，并有界保留最近释放的一批生命周期，避免检测器自身无限增内存
 - 提供 `leakcheck_reset()`，允许你在应用初始化完成后建立“新基线”
 
 ## 项目结构
@@ -24,6 +26,13 @@
 .
 ├── include/leakcheck.h
 ├── src/leakcheck.cpp
+├── src/leakcheck_state.cpp
+├── src/leakcheck_state_init.cpp
+├── src/leakcheck_state_tracking.cpp
+├── src/leakcheck_report_text.cpp
+├── src/leakcheck_report_visual.cpp
+├── src/leakcheck_hooks.cpp
+├── src/leakcheck_internal.h
 ├── main.cpp
 ├── tests/smoke.sh
 ├── Makefile
@@ -49,7 +58,7 @@ make
 make run
 ```
 
-`main.cpp` 会故意泄漏一块内存，所以退出时你会看到类似下面的输出：
+`main.cpp` 会故意泄漏一块内存，所以退出时你会看到类似下面的输出，并且会在项目根目录生成 `leakcheck-demo.html`：
 
 ```text
 ========== LeakCheck Report ==========
@@ -66,6 +75,12 @@ Leak summary      : 1 leaked allocation(s)
       ...
 ======================================
 ```
+
+打开 `leakcheck-demo.html` 后，可以直接看到：
+
+- Allocation timeline：按生命周期持续时间展示每次分配
+- Module attribution：把仍然存活的泄漏按模块聚合
+- Leak ownership graph：把“大块泄漏”连接到对应模块，便于做归因
 
 ## 如何接入你的程序
 
@@ -95,6 +110,8 @@ LD_PRELOAD=./libleakcheck.so ./your_app
   返回当前活动分配数量
 - `leakcheck_active_bytes()`
   返回当前活动字节数
+- `leakcheck_write_visual_report(const char *path)`
+  立即写出一份独立 HTML 报告
 
 ## 环境变量
 
@@ -104,6 +121,10 @@ LD_PRELOAD=./libleakcheck.so ./your_app
   发现泄漏时在报告后调用 `abort()`
 - `LEAKCHECK_REPORT_PATH=/tmp/leaks.txt`
   把报告写到指定文件
+- `LEAKCHECK_VISUAL_REPORT_PATH=/tmp/leaks.html`
+  在进程退出时额外写出一份 HTML 可视化报告
+- `LEAKCHECK_MAX_COMPLETED_HISTORY=256`
+  可视化报告最多保留多少条“已释放”的历史生命周期；live allocation 始终保留
 - `LEAKCHECK_MAX_FRAMES=12`
   每个泄漏条目最多输出多少层栈帧，最大 16
 

@@ -15,6 +15,8 @@ void leakcheck_reset(void);
 size_t leakcheck_active_allocations(void);
 // Return the number of bytes held by live allocations.
 size_t leakcheck_active_bytes(void);
+// Write a standalone HTML report with a timeline, module attribution, and leak graph.
+int leakcheck_write_visual_report(const char *path);
 
 #ifdef __cplusplus
 }
